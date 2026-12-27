@@ -21,10 +21,10 @@ before asking Rex to show the tab. It works with Remote Control disabled.
 
 ## Configure with rexpack
 
-Place this repository at `~/.config/rex/dev/rex-agenta`. Install an Agenta
-build that supports `agenta dashboard`. The shortcut uses the `prefix` and
-`terminal_prefix` modes from
-[rex-tmux-keybinds](https://github.com/tenfyzhong/rex-tmux-keybinds).
+Install an Agenta build that supports `agenta dashboard`. The shortcut
+uses the `prefix` and `terminal_prefix` modes from
+[rex-tmux-keybinds](https://github.com/tenfyzhong/rex-tmux-keybinds). Declare
+that plugin separately in rexpack.
 
 Save the following as `~/.config/rex/plugins/rex-agenta.lua` in a
 [rexpack](https://github.com/tenfyzhong/rexpack) configuration that loads
@@ -32,8 +32,7 @@ the `plugins` directory.
 
 ```lua
 return {
-    name = "rex-agenta",
-    dir = "dev/rex-agenta",
+    "tenfyzhong/rex-agenta",
     dependencies = {"rex-tmux-keybinds"},
     config = function()
         require("rex-agenta").setup({
@@ -54,10 +53,15 @@ configuration to avoid registering the action twice. Run the following
 commands to load the plugin and inspect both bindings.
 
 ```fish
+rexpack install rex-agenta
 rex config check
 rex config reload
 rex keymap | grep agenta_dashboard
 ```
+
+For local development, clone the repository into `~/.config/rex/dev/rex-agenta`
+and set `dev = { path = "dev" }` in rexpack's setup options. Rexpack prefers
+the local checkout while it exists. Keep the same plugin declaration.
 
 ## Tests
 
