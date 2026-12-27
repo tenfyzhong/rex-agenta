@@ -2,7 +2,7 @@ package.path = "./lua/?/init.lua;./.test-deps/share/lua/5.1/?.lua;" .. package.p
 local lu = require("luaunit")
 local agenta = require("rex-agenta")
 
-local ctx = {session_id = "session:work", block_id = "block:worker"}
+local ctx = {session_id = "session:work", block_id = "block:worker", client_id = "client:rex"}
 local function dashboard(team, id)
     return {
         label = "Agenta Dashboard: " .. team, placement = "placed",
@@ -13,7 +13,7 @@ end
 TestDashboard = {}
 
 function TestDashboard:setUp()
-    self.bindings, self.blocks = {}, {}
+    self.bindings, self.blocks, self.commands = {}, {}, {}
     self.action, self.created, self.focused, self.selected, self.picker = nil, nil, nil, nil, nil
     self.answer, self.pickError, self.failure = nil, nil, nil
     self.process = {foreground = {cwd = "/my project"}}
@@ -26,7 +26,13 @@ function TestDashboard:setUp()
         call = function(method, args)
             lu.assertEquals(args.session_id, ctx.session_id)
             if method == self.failure then return nil, "request failed" end
-            if method == "session.list_blocks" then
+            if method == "client.perform" then
+                lu.assertEquals(args.client_id, ctx.client_id)
+                lu.assertEquals(args.action, "session.refresh")
+                lu.assertTrue(args.timeout_ms > 0 and args.timeout_ms <= 500)
+                table.insert(self.commands, "refresh-complete")
+                return {}
+            elseif method == "session.list_blocks" then
                 return {blocks = self.blocks}
             elseif method == "session.new_window" then
                 self.created = args
@@ -40,10 +46,11 @@ function TestDashboard:setUp()
         block = {call = function(creator, method, args)
             lu.assertEquals(creator, "com.superlogical.terminal")
             lu.assertEquals(method, "process")
-            lu.assertEquals(args, ctx)
+            lu.assertEquals(args, {session_id = ctx.session_id, block_id = ctx.block_id})
             return self.process
         end},
         client = {queue = function(method, args)
+            table.insert(self.commands, method)
             lu.assertEquals(method, "session.select")
             lu.assertEquals(args.session_id, ctx.session_id)
             self.selected = args.window_id
@@ -90,6 +97,8 @@ function TestDashboard:testCreateTeamPicker()
     agenta.setup()
     self.action(ctx)
     lu.assertEquals(self.created.window_label, "Agenta Dashboard")
+    lu.assertTrue(self.created.focus)
+    lu.assertEquals(self.commands, {"refresh-complete", "session.select"})
     local block = self.created.layout.block
     lu.assertEquals(block.label, "Agenta Dashboard: Team picker")
     lu.assertEquals(block.flavor, "com.superlogical.terminal.shell")
@@ -97,6 +106,20 @@ function TestDashboard:testCreateTeamPicker()
         cwd = "/my project", shell = "none", exit = {on_completion = true},
         command = {"/usr/bin/env", "-u", "AGENTA_TOKEN", "-u", "AGENTA_MCP_TOKEN", "agenta", "dashboard"},
     })
+    lu.assertEquals(self.selected, "window:new")
+end
+
+function TestDashboard:testRefreshFailureStillRequestsSelection()
+    self.failure = "client.perform"
+    agenta.setup()
+    self.action(ctx)
+    lu.assertEquals(self.selected, "window:new")
+end
+
+function TestDashboard:testNoClientSkipsRefresh()
+    agenta.setup()
+    self.action({session_id = ctx.session_id})
+    lu.assertEquals(self.commands, {"session.select"})
     lu.assertEquals(self.selected, "window:new")
 end
 
@@ -115,6 +138,7 @@ function TestDashboard:testReuseAutomaticDashboard()
     lu.assertNil(self.created)
     lu.assertNil(self.picker)
     lu.assertEquals(self.focused, "block:one")
+    lu.assertEquals(self.commands, {"session.select"})
     lu.assertEquals(self.selected, "window:one")
 end
 

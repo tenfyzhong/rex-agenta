@@ -73,6 +73,10 @@ class LiveDashboard(unittest.TestCase):
         source = session["initial_windows"][0]["block_ids"][0]
         bindings = json.loads(self.cli("keymap", "--json"))["bindings"]
         for mode in ("prefix", "terminal_prefix"):
+            # Start both the create and reuse paths from the original tab.
+            self.api("session.focus_block", session_id=sid, block_id=source)
+            self.assertEqual(self.api("session.view", session_id=sid)["active_window_id"],
+                             session["initial_windows"][0]["window_id"])
             binding = next(b for b in bindings if b.get("mode") == mode and b["keys"] == ["a"])
             self.assertEqual(binding["action"], "agenta_dashboard")
             result = self.api("client.action", action=binding["action"], origin="key", session_id=sid, block_id=source)
@@ -82,6 +86,10 @@ class LiveDashboard(unittest.TestCase):
             self.assertEqual(result["client_actions"], [{
                 "action": "session.select", "args": {"session_id": sid, "window_id": tab["window_id"]},
             }])
+            view = self.api("session.view", session_id=sid)
+            self.assertEqual(view["active_window_id"], tab["window_id"], mode)
+            active = next(w for w in view["windows"] if w["window_id"] == view["active_window_id"])
+            self.assertEqual(active["focused_block_id"], tab["block_id"])
             if mode == "prefix":
                 original = tab["block_id"]
                 self.wait_for(

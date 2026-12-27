@@ -47,7 +47,7 @@ local function create(ctx, executable)
         options.cwd = process and process.foreground and process.foreground.cwd or nil
     end
     local result, err = rex.call("session.new_window", {
-        session_id = ctx.session_id, window_label = title, focus = false,
+        session_id = ctx.session_id, window_label = title, focus = true,
         layout = {block = {
             flavor = "com.superlogical.terminal.shell",
             label = prefix .. "Team picker",
@@ -64,6 +64,14 @@ local function open(ctx, executable)
     local window
     if #blocks == 0 then
         window = create(ctx, executable)
+        -- Wait for the invoking client to learn the new window ID before selecting it.
+        -- Still queue selection if the client declines the refresh or times out.
+        if ctx.client_id then
+            rex.call("client.perform", {
+                client_id = ctx.client_id, session_id = ctx.session_id,
+                action = "session.refresh", timeout_ms = 300,
+            })
+        end
     else
         local block = choose(blocks)
         if not block then return end

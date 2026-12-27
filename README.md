@@ -5,8 +5,8 @@ Press your prefix (normally `Ctrl+S`), release it, then press `a`. The shortcut
 works in both normal and terminal mode. You can also run **Open Agenta
 Dashboard** from the command palette.
 
-- With no open dashboard in this Rex session, the plugin starts
-  `agenta dashboard` in a new tab. Agenta can select a matching team or show
+- With no open dashboard in this Rex session, the shortcut opens and selects
+  a new tab running `agenta dashboard`. Agenta can select a matching team or show
   its team list. Press `q` to close the dashboard.
 - With one dashboard, the shortcut goes back to that tab. This includes tabs
   opened automatically by Agenta when it dispatches tasks.
