@@ -6,11 +6,18 @@ works in both normal and terminal mode. You can also run **Open Agenta
 Dashboard** from the command palette.
 
 - With no open dashboard in this Rex session, the shortcut opens and selects
-  a new tab running `agenta dashboard`. Agenta can select a matching team or show
-  its team list. Press `q` to close the dashboard.
+  a new tab running `agenta dashboard`. The tab is titled **Agenta Dashboard**.
+  Rex can prepend a tab number. Press `q` to close the dashboard.
 - With one dashboard, the shortcut goes back to that tab. This includes tabs
   opened automatically by Agenta when it dispatches tasks.
 - With several dashboards, select one in the Rex picker. Cancel to stay put.
+
+Press `a` in a team's dashboard to see the team list. It initially shows
+teams with running, waiting or blocked tasks. Press `h` to include past
+teams, and press `h` again to hide them. Shortcuts appear on the last line.
+
+The plugin waits briefly for the new terminal to have an owner and a title
+before asking Rex to show the tab. It works with Remote Control disabled.
 
 ## Configure with rexpack
 

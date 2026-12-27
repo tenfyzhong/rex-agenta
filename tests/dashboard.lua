@@ -17,6 +17,8 @@ function TestDashboard:setUp()
     self.action, self.created, self.focused, self.selected, self.picker = nil, nil, nil, nil, nil
     self.answer, self.pickError, self.failure = nil, nil, nil
     self.process = {foreground = {cwd = "/my project"}}
+    self.owner, self.title = ctx.client_id, "Agenta Dashboard"
+    self.waited, self.onWait = 0, nil
     rex = {
         action = function(spec)
             lu.assertEquals(spec.name, "agenta_dashboard")
@@ -26,17 +28,11 @@ function TestDashboard:setUp()
         call = function(method, args)
             lu.assertEquals(args.session_id, ctx.session_id)
             if method == self.failure then return nil, "request failed" end
-            if method == "client.perform" then
-                lu.assertEquals(args.client_id, ctx.client_id)
-                lu.assertEquals(args.action, "session.refresh")
-                lu.assertTrue(args.timeout_ms > 0 and args.timeout_ms <= 500)
-                table.insert(self.commands, "refresh-complete")
-                return {}
-            elseif method == "session.list_blocks" then
+            if method == "session.list_blocks" then
                 return {blocks = self.blocks}
             elseif method == "session.new_window" then
                 self.created = args
-                return {window_id = "window:new"}
+                return {window_id = "window:new", block_ids = {"block:new"}}
             elseif method == "session.focus_block" then
                 self.focused = args.block_id
                 return {}
@@ -45,10 +41,23 @@ function TestDashboard:setUp()
         end,
         block = {call = function(creator, method, args)
             lu.assertEquals(creator, "com.superlogical.terminal")
+            if method == "size" or method == "title" then
+                lu.assertEquals(args, {session_id = ctx.session_id, block_id = "block:new"})
+                table.insert(self.commands, method)
+                if method == "size" then return {owner = self.owner} end
+                return {title = self.title}
+            end
             lu.assertEquals(method, "process")
             lu.assertEquals(args, {session_id = ctx.session_id, block_id = ctx.block_id})
             return self.process
         end},
+        exec = function(argv)
+            lu.assertEquals(argv[1], "/bin/sleep")
+            self.waited = self.waited + tonumber(argv[2])
+            lu.assertTrue(self.waited <= 0.5)
+            if self.onWait then self.onWait() end
+            return {ok = true}
+        end,
         client = {queue = function(method, args)
             table.insert(self.commands, method)
             lu.assertEquals(method, "session.select")
@@ -98,7 +107,8 @@ function TestDashboard:testCreateTeamPicker()
     self.action(ctx)
     lu.assertEquals(self.created.window_label, "Agenta Dashboard")
     lu.assertTrue(self.created.focus)
-    lu.assertEquals(self.commands, {"refresh-complete", "session.select"})
+    lu.assertEquals(self.commands, {"size", "title", "session.select"})
+    lu.assertEquals(self.waited, 0)
     local block = self.created.layout.block
     lu.assertEquals(block.label, "Agenta Dashboard: Team picker")
     lu.assertEquals(block.flavor, "com.superlogical.terminal.shell")
@@ -109,14 +119,31 @@ function TestDashboard:testCreateTeamPicker()
     lu.assertEquals(self.selected, "window:new")
 end
 
-function TestDashboard:testRefreshFailureStillRequestsSelection()
-    self.failure = "client.perform"
+function TestDashboard:testWaitsForInvokingClientAndDashboardStartup()
+    self.owner, self.title = nil, ""
+    local count = 0
+    self.onWait = function()
+        lu.assertNil(self.selected)
+        count = count + 1
+        if count == 1 then self.owner = "client:other" end
+        if count == 2 then self.owner = ctx.client_id end
+        if count == 3 then self.title = "Agenta Dashboard" end
+    end
     agenta.setup()
     self.action(ctx)
+    lu.assertEquals(count, 3)
     lu.assertEquals(self.selected, "window:new")
 end
 
-function TestDashboard:testNoClientSkipsRefresh()
+function TestDashboard:testMissingOwnerStillSelectsAfterBoundedWait()
+    self.owner = nil
+    agenta.setup()
+    self.action(ctx)
+    lu.assertTrue(self.waited > 0)
+    lu.assertEquals(self.selected, "window:new")
+end
+
+function TestDashboard:testNoClientSkipsWait()
     agenta.setup()
     self.action({session_id = ctx.session_id})
     lu.assertEquals(self.commands, {"session.select"})

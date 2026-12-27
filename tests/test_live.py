@@ -96,6 +96,15 @@ class LiveDashboard(unittest.TestCase):
                     lambda: "Agenta / " in self.cli("capture", "-s", sid, "-b", original),
                     "The Agenta dashboard did not render",
                 )
+
+                def terminal(method):
+                    return self.api("com.superlogical.terminal." + method, session_id=sid,
+                                    block_id=original, args={})
+
+                self.assertEqual(terminal("title")["title"], "Agenta Dashboard")
+                rows = self.cli("capture", "-s", sid, "-b", original).splitlines()
+                self.assertEqual(len(rows), terminal("size")["rows"])
+                self.assertTrue(rows[-1].strip(), "The last terminal row must contain shortcuts")
             else:
                 self.assertEqual(tab["block_id"], original)
 
