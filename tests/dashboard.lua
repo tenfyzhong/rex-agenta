@@ -87,7 +87,9 @@ function TestDashboard:testCustomShortcutAndExecutable()
     agenta.setup({key = "g", executable = "/Applications/Local Tools/agenta"})
     lu.assertEquals(self.bindings, {["prefix/g"] = "agenta_dashboard", ["terminal_prefix/g"] = "agenta_dashboard"})
     self.action(ctx)
-    lu.assertEquals(self.created.layout.block.options.command[6], "/Applications/Local Tools/agenta")
+    lu.assertEquals(self.created.layout.block.options.command, {
+        "/usr/bin/env", "-u", "AGENTA_TOKEN", "/Applications/Local Tools/agenta", "dashboard",
+    })
 end
 
 function TestDashboard:testActionOnly()
@@ -114,7 +116,7 @@ function TestDashboard:testCreateTeamPicker()
     lu.assertEquals(block.flavor, "com.superlogical.terminal.shell")
     lu.assertEquals(block.options, {
         cwd = "/my project", shell = "none", exit = {on_completion = true},
-        command = {"/usr/bin/env", "-u", "AGENTA_TOKEN", "-u", "AGENTA_MCP_TOKEN", "agenta", "dashboard"},
+        command = {"/usr/bin/env", "-u", "AGENTA_TOKEN", "agenta", "dashboard"},
     })
     lu.assertEquals(self.selected, "window:new")
 end

@@ -54,7 +54,7 @@ local function create(ctx, executable)
     local options = {
         shell = "none",
         -- Open as the local user, without inheriting a worker's credentials.
-        command = {"/usr/bin/env", "-u", "AGENTA_TOKEN", "-u", "AGENTA_MCP_TOKEN", executable, "dashboard"},
+        command = {"/usr/bin/env", "-u", "AGENTA_TOKEN", executable, "dashboard"},
         exit = {on_completion = true},
     }
     if ctx.block_id then
