@@ -19,6 +19,11 @@ teams, and press `h` again to hide them. Shortcuts appear on the last line.
 The plugin waits briefly for the new terminal to have an owner and a title
 before asking Rex to show the tab. It works with Remote Control disabled.
 
+On current Agenta builds, opening the dashboard starts the local daemon
+on demand. It exits after 30 minutes of inactivity by default. Run
+`agenta status` to check its state without starting it. The shortcut clears
+`AGENTA_TOKEN` so the dashboard opens as the local user even from a worker.
+
 ## Configure with rexpack
 
 Install an Agenta build that supports `agenta dashboard`. The shortcut
@@ -68,10 +73,14 @@ the local checkout while it exists. Keep the same plugin declaration.
 Run `make test-deps` with LuaRocks, then `make test` with LuaJIT or
 `make test LUA=lua5.1`. The unit tests use a local LuaUnit installation.
 
-With Python 3, Rex and Agenta on PATH, `make integration` starts a disposable
-Rex server, checks the rendered dashboard, and verifies that the second
-shortcut reuses its tab. It reads your local Agenta service. To check your
-installed rexpack configuration in the disposable server, run
+For `make integration`, put Python 3, Rex and an Agenta build with on-demand
+startup and `agenta status --json` on PATH. The test starts a disposable Rex
+server and uses a temporary `AGENTA_HOME`. It checks that opening the dashboard
+starts the daemon, verifies the rendered dashboard and tab reuse, then stops
+both processes and removes the temporary data.
+
+To test an installed rexpack configuration, make sure its `executable` points
+to the same Agenta build as the one on PATH, then run
 
 ```fish
 env REX_AGENTA_TEST_CONFIG="$HOME/.config/rex/init.lua" make integration

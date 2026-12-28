@@ -1,4 +1,4 @@
-"""Exercise the Rex action against a disposable server and the local Agenta CLI."""
+"""Exercise the Rex action with a disposable Rex server and Agenta daemon."""
 
 import json
 import os
@@ -20,10 +20,16 @@ class LiveDashboard(unittest.TestCase):
         root = Path(temp.name)
         socket = root / "rex.sock"
         self.endpoint = "unix://" + str(socket)
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith("REX_")}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("REX_", "AGENTA_"))}
         self.env["REX_SERVER"] = self.endpoint
-        self.env["AGENTA_HOME"] = json.loads(subprocess.check_output(["agenta", "paths"]))["data"]
+        self.env["AGENTA_HOME"] = str(root / "agenta")
         self.env["XDG_DATA_HOME"] = str(root / "data")
+        self.env["XDG_CONFIG_HOME"] = str(root / "config")
+        paths = json.loads(subprocess.check_output(["agenta", "paths"], env=self.env, timeout=5))
+        self.assertEqual(Path(paths["data"]), root / "agenta")
+        self.assertFalse(self.daemon_running())
+        # Cleanups run in reverse order. Close Rex before stopping the daemon.
+        self.addCleanup(self.stop_daemon)
         config = os.environ.get("REX_AGENTA_TEST_CONFIG")
         if not config:
             config = root / "init.lua"
@@ -41,6 +47,18 @@ class LiveDashboard(unittest.TestCase):
         ], env=self.env)
         self.addCleanup(self.stop_server)
         self.wait_for(socket.exists, "Rex did not start")
+
+    def daemon_running(self):
+        status = subprocess.check_output(["agenta", "status", "--json"], env=self.env, timeout=5)
+        return json.loads(status)["running"]
+
+    def stop_daemon(self):
+        subprocess.check_output(["agenta", "stop"], env=self.env, timeout=5)
+        until = time.monotonic() + 5
+        while self.daemon_running():
+            if time.monotonic() >= until:
+                self.fail("The temporary Agenta daemon did not stop")
+            time.sleep(0.1)
 
     def stop_server(self):
         self.server.terminate()
@@ -102,6 +120,7 @@ class LiveDashboard(unittest.TestCase):
                                     block_id=original, args={})
 
                 self.assertEqual(terminal("title")["title"], "Agenta Dashboard")
+                self.assertTrue(self.daemon_running())
                 rows = self.cli("capture", "-s", sid, "-b", original).splitlines()
                 self.assertEqual(len(rows), terminal("size")["rows"])
                 self.assertTrue(rows[-1].strip(), "The last terminal row must contain shortcuts")
